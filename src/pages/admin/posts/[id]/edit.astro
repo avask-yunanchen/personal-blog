@@ -1,0 +1,20 @@
+---
+import AdminLayout from '../../../../layouts/AdminLayout.astro';
+import PostEditor from '../../../../components/PostEditor.astro';
+import { getPostById } from '../../../../lib/db';
+
+const id = Number(Astro.params.id);
+if (!Number.isInteger(id) || id <= 0) {
+  return Astro.redirect('/admin');
+}
+
+const { DB } = Astro.locals.runtime.env;
+const post = await getPostById(DB, id);
+if (!post) {
+  return Astro.redirect('/admin');
+}
+---
+
+<AdminLayout title={`编辑：${post.title}`}>
+  <PostEditor mode="edit" post={post} />
+</AdminLayout>

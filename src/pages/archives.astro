@@ -1,0 +1,93 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  getSiteSettings,
+  getArchivesByYear,
+  listCategoriesWithCounts,
+  listTagsWithCounts,
+} from '../lib/db';
+import { formatDate } from '../lib/format';
+
+const { DB, SITE_TITLE, SITE_SUBTITLE, SITE_AUTHOR } = Astro.locals.runtime.env;
+
+const [siteSettings, archives, categories, tags] = await Promise.all([
+  getSiteSettings(DB, { SITE_TITLE, SITE_SUBTITLE, SITE_AUTHOR }),
+  getArchivesByYear(DB),
+  listCategoriesWithCounts(DB),
+  listTagsWithCounts(DB),
+]);
+
+const totalPosts = archives.reduce((sum, g) => sum + g.posts.length, 0);
+---
+
+<BaseLayout title="文章归档" description="按时间、分类与标签浏览所有已发布文章" siteSettings={siteSettings}>
+  <div class="mb-8">
+    <h1 class="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">文章归档</h1>
+    <p class="mt-2 text-sm text-[var(--text-secondary)]">共收录 {totalPosts} 篇已发布文章</p>
+  </div>
+
+  <!-- Categories & Tags Summary -->
+  <div class="mb-10 grid grid-cols-1 md:grid-cols-2 gap-6">
+    <div class="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+      <h2 class="text-sm font-semibold text-[var(--text-primary)]">分类目录</h2>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {categories.map((c) => (
+          <a
+            href={`/categories/${encodeURIComponent(c.name)}`}
+            class="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-soft)] px-3 py-1 text-xs font-medium text-[var(--accent)] hover:opacity-85 transition"
+          >
+            <span>{c.name}</span>
+            <span class="opacity-75">({c.count})</span>
+          </a>
+        ))}
+      </div>
+    </div>
+
+    <div class="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+      <h2 class="text-sm font-semibold text-[var(--text-primary)]">标签云</h2>
+      <div class="mt-3 flex flex-wrap gap-2">
+        {tags.map((t) => (
+          <a
+            href={`/tags/${encodeURIComponent(t.name)}`}
+            class="inline-flex items-center gap-1 rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] px-2.5 py-1 text-xs text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] transition"
+          >
+            <span># {t.name}</span>
+            <span class="text-[10px] text-[var(--text-muted)]">{t.count}</span>
+          </a>
+        ))}
+      </div>
+    </div>
+  </div>
+
+  <!-- Timeline -->
+  <div class="space-y-10">
+    {archives.map((group) => (
+      <section>
+        <div class="mb-4 flex items-center gap-3">
+          <h2 class="text-xl font-bold text-[var(--text-primary)]">{group.year}</h2>
+          <span class="rounded-full bg-[var(--bg-subtle)] px-2.5 py-0.5 text-xs text-[var(--text-muted)]">
+            {group.posts.length} 篇
+          </span>
+        </div>
+        <ul class="space-y-2.5 border-l-2 border-[var(--border-color)] pl-5">
+          {group.posts.map((post) => (
+            <li class="flex flex-col sm:flex-row sm:items-center justify-between gap-1 rounded-xl border border-transparent p-2.5 hover:border-[var(--border-color)] hover:bg-[var(--bg-surface)] transition">
+              <div class="flex items-center gap-3 min-w-0">
+                <time class="shrink-0 font-mono text-xs text-[var(--text-muted)]">
+                  {formatDate(post.published_at || post.created_at)}
+                </time>
+                <a
+                  href={`/posts/${encodeURIComponent(post.slug)}`}
+                  class="truncate text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent)] transition"
+                >
+                  {post.title}
+                </a>
+              </div>
+              <span class="shrink-0 text-xs text-[var(--text-muted)]">{post.category}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ))}
+  </div>
+</BaseLayout>

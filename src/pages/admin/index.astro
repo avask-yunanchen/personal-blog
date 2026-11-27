@@ -1,0 +1,228 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getAdminStats, listAllPostsAdmin } from '../../lib/db';
+import { formatDateTime } from '../../lib/format';
+
+const { DB } = Astro.locals.runtime.env;
+const statusFilter = Astro.url.searchParams.get('status') || '';
+const query = Astro.url.searchParams.get('q') || '';
+
+const [stats, posts] = await Promise.all([
+  getAdminStats(DB),
+  listAllPostsAdmin(DB, { status: statusFilter || undefined, query: query || undefined }),
+]);
+---
+
+<AdminLayout title="文章管理">
+  <!-- Stats Cards -->
+  <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+    <div class="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+      <p class="text-xs text-[var(--text-muted)]">已发布文章</p>
+      <p class="mt-1 text-2xl font-bold text-[var(--text-primary)]">{stats.publishedCount}</p>
+    </div>
+    <div class="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+      <p class="text-xs text-[var(--text-muted)]">草稿箱</p>
+      <p class="mt-1 text-2xl font-bold text-[var(--text-primary)]">{stats.draftCount}</p>
+    </div>
+    <div class="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+      <p class="text-xs text-[var(--text-muted)]">R2 图床资源</p>
+      <p class="mt-1 text-2xl font-bold text-[var(--text-primary)]">{stats.mediaCount}</p>
+    </div>
+  </div>
+
+  <!-- Action & Filter Bar -->
+  <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
+    <form action="/admin" method="get" class="flex flex-wrap items-center gap-2">
+      <input
+        type="search"
+        name="q"
+        value={query}
+        placeholder="搜索标题、Slug 或分类..."
+        class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none w-56"
+      />
+      <select
+        name="status"
+        class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+      >
+        <option value="" selected={!statusFilter}>全部状态</option>
+        <option value="published" selected={statusFilter === 'published'}>已发布</option>
+        <option value="draft" selected={statusFilter === 'draft'}>草稿</option>
+      </select>
+      <button
+        type="submit"
+        class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] cursor-pointer"
+      >
+        筛选
+      </button>
+    </form>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="inline-flex items-center gap-1.5 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] transition cursor-pointer">
+        快捷导入 .md
+        <input id="quick-import-md" type="file" accept=".md,.markdown,text/markdown" multiple class="hidden" />
+      </label>
+      <a
+        href="/api/admin/posts/export"
+        class="rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-3.5 py-2 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] transition"
+      >
+        全站备份 JSON
+      </a>
+      <a
+        href="/admin/posts/new"
+        class="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] transition"
+      >
+        + 新建文章
+      </a>
+    </div>
+  </div>
+
+  <!-- Posts Table -->
+  <div class="overflow-x-auto rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)]">
+    <table class="w-full text-left text-xs">
+      <thead class="border-b border-[var(--border-color)] bg-[var(--bg-subtle)] text-[var(--text-muted)]">
+        <tr>
+          <th class="px-4 py-3 font-medium">标题 / Slug</th>
+          <th class="px-4 py-3 font-medium">分类</th>
+          <th class="px-4 py-3 font-medium">状态</th>
+          <th class="px-4 py-3 font-medium">更新时间</th>
+          <th class="px-4 py-3 font-medium text-right">操作</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-[var(--border-color)]">
+        {posts.length === 0 ? (
+          <tr>
+            <td colspan="5" class="px-4 py-12 text-center text-sm text-[var(--text-muted)]">
+              暂无符合条件的文章，点击右上角「+ 新建文章」或「快捷导入 .md」开始创作。
+            </td>
+          </tr>
+        ) : (
+          posts.map((post) => (
+            <tr class="hover:bg-[var(--bg-subtle)]/50 transition" data-post-row={post.id}>
+              <td class="px-4 py-3.5 max-w-xs">
+                <a
+                  href={`/admin/posts/${post.id}/edit`}
+                  class="block font-semibold text-sm text-[var(--text-primary)] hover:text-[var(--accent)] truncate"
+                >
+                  {post.title}
+                </a>
+                <span class="font-mono text-[11px] text-[var(--text-muted)]">/{post.slug}</span>
+              </td>
+              <td class="px-4 py-3.5 text-[var(--text-secondary)]">{post.category}</td>
+              <td class="px-4 py-3.5">
+                {post.status === 'published' ? (
+                  <span class="inline-flex rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
+                    已发布
+                  </span>
+                ) : (
+                  <span class="inline-flex rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                    草稿
+                  </span>
+                )}
+              </td>
+              <td class="px-4 py-3.5 text-[var(--text-muted)] font-mono">
+                {formatDateTime(post.updated_at)}
+              </td>
+              <td class="px-4 py-3.5 text-right whitespace-nowrap space-x-2">
+                <a
+                  href={`/admin/posts/${post.id}/edit`}
+                  class="text-[var(--accent)] hover:underline font-medium"
+                >
+                  编辑
+                </a>
+                <button
+                  type="button"
+                  data-toggle-status={post.id}
+                  data-next-status={post.status === 'published' ? 'draft' : 'published'}
+                  class="text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                >
+                  {post.status === 'published' ? '转为草稿' : '发布'}
+                </button>
+                <a
+                  href={`/posts/${encodeURIComponent(post.slug)}${post.status === 'draft' ? '?preview=1' : ''}`}
+                  target="_blank"
+                  class="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  查看
+                </a>
+                <a
+                  href={`/api/admin/posts/export?id=${post.id}`}
+                  class="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                >
+                  导出
+                </a>
+                <button
+                  type="button"
+                  data-delete-post={post.id}
+                  data-post-title={post.title}
+                  class="text-red-500 hover:underline cursor-pointer"
+                >
+                  删除
+                </button>
+              </td>
+            </tr>
+          ))
+        )}
+      </tbody>
+    </table>
+  </div>
+
+  <script is:inline>
+    (() => {
+      // Quick import one or multiple .md files directly into D1
+      document.getElementById('quick-import-md')?.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+
+        let successCount = 0;
+        for (const file of files) {
+          const raw = await file.text();
+          const parseRes = await fetch('/api/admin/posts/import', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ raw, filename: file.name }),
+          });
+          if (!parseRes.ok) continue;
+          const { parsed } = await parseRes.json();
+          const createRes = await fetch('/api/admin/posts', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(parsed),
+          });
+          if (createRes.ok) successCount++;
+        }
+        alert(`导入完成：成功导入 ${successCount} / ${files.length} 篇 Markdown 文档`);
+        window.location.reload();
+      });
+
+      // Toggle draft / published
+      document.querySelectorAll('[data-toggle-status]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.toggleStatus;
+          const status = btn.dataset.nextStatus;
+          const res = await fetch(`/api/admin/posts/${id}`, {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ status }),
+          });
+          if (res.ok) window.location.reload();
+          else alert('状态更新失败');
+        });
+      });
+
+      // Delete post
+      document.querySelectorAll('[data-delete-post]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.deletePost;
+          const title = btn.dataset.postTitle;
+          if (!confirm(`确定要永久删除文章「${title}」吗？此操作不可撤销。`)) return;
+          const res = await fetch(`/api/admin/posts/${id}`, { method: 'DELETE' });
+          if (res.ok) {
+            document.querySelector(`[data-post-row="${id}"]`)?.remove();
+          } else {
+            alert('删除失败');
+          }
+        });
+      });
+    })();
+  </script>
+</AdminLayout>

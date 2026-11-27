@@ -1,0 +1,8 @@
+# Copy this file to .dev.vars for local development
+# Change these values before deploying to Cloudflare Pages!
+ADMIN_PASSWORD=change-me-admin-password
+SESSION_SECRET=change-me-at-least-32-chars-random-secret-key
+SITE_TITLE=YunAn's Blog
+SITE_SUBTITLE=记录技术探索、工程实践与生活随想
+SITE_AUTHOR=YunAn
+SITE_URL=http://localhost:4321

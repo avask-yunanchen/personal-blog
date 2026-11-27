@@ -1,0 +1,66 @@
+---
+import type { PostRecord } from '../lib/db';
+import { formatDate } from '../lib/format';
+
+interface Props {
+  post: PostRecord;
+}
+
+const { post } = Astro.props;
+const displayDate = formatDate(post.published_at || post.created_at);
+---
+
+<article class="group rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 sm:p-6 transition hover:border-[var(--accent)]/60 hover:shadow-sm">
+  <div class="flex flex-col sm:flex-row gap-5">
+    {post.cover_image && (
+      <a href={`/posts/${encodeURIComponent(post.slug)}`} class="sm:w-48 shrink-0 overflow-hidden rounded-xl border border-[var(--border-color)]">
+        <img
+          src={post.cover_image}
+          alt={post.title}
+          loading="lazy"
+          class="h-44 sm:h-full w-full object-cover transition duration-300 group-hover:scale-[1.03]"
+        />
+      </a>
+    )}
+    <div class="flex-1 min-w-0 flex flex-col justify-between">
+      <div>
+        <div class="flex flex-wrap items-center gap-2.5 text-xs text-[var(--text-muted)]">
+          <a
+            href={`/categories/${encodeURIComponent(post.category)}`}
+            class="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 font-medium text-[var(--accent)] hover:opacity-85 transition"
+          >
+            {post.category}
+          </a>
+          <time datetime={post.published_at || post.created_at}>{displayDate}</time>
+          <span>·</span>
+          <span>约 {post.reading_time} 分钟阅读</span>
+        </div>
+
+        <h2 class="mt-2.5 text-xl font-bold tracking-tight text-[var(--text-primary)] group-hover:text-[var(--accent)] transition">
+          <a href={`/posts/${encodeURIComponent(post.slug)}`} class="block">
+            {post.title}
+          </a>
+        </h2>
+
+        {post.summary && (
+          <p class="mt-2 text-sm leading-relaxed text-[var(--text-secondary)] line-clamp-2">
+            {post.summary}
+          </p>
+        )}
+      </div>
+
+      {post.tags.length > 0 && (
+        <div class="mt-4 flex flex-wrap gap-1.5">
+          {post.tags.map((tag) => (
+            <a
+              href={`/tags/${encodeURIComponent(tag)}`}
+              class="rounded-md bg-[var(--bg-subtle)] px-2 py-0.5 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] transition"
+            >
+              # {tag}
+            </a>
+          ))}
+        </div>
+      )}
+    </div>
+  </div>
+</article>

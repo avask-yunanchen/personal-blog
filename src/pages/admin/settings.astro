@@ -1,0 +1,119 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { getSiteSettings } from '../../lib/db';
+
+const { DB, SITE_TITLE, SITE_SUBTITLE, SITE_AUTHOR } = Astro.locals.runtime.env;
+const settings = await getSiteSettings(DB, { SITE_TITLE, SITE_SUBTITLE, SITE_AUTHOR });
+---
+
+<AdminLayout title="站点设置">
+  <div class="mx-auto max-w-3xl rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-6">
+    <div class="mb-6">
+      <h1 class="text-xl font-bold text-[var(--text-primary)]">站点信息与关于页设置</h1>
+      <p class="mt-1 text-xs text-[var(--text-muted)]">保存后立即在全站与关于页面生效，无需重新部署。</p>
+    </div>
+
+    <form id="settings-form" class="space-y-4">
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)]">博客名称</label>
+          <input
+            name="site_title"
+            type="text"
+            value={settings.site_title}
+            class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)]">博主署名</label>
+          <input
+            name="site_author"
+            type="text"
+            value={settings.site_author}
+            class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-[var(--text-secondary)]">副标题（首页 &amp; SEO 描述）</label>
+        <input
+          name="site_subtitle"
+          type="text"
+          value={settings.site_subtitle}
+          class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+        />
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-[var(--text-secondary)]">个人简介</label>
+        <input
+          name="site_bio"
+          type="text"
+          value={settings.site_bio}
+          class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+        />
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)]">GitHub 链接</label>
+          <input
+            name="github_url"
+            type="url"
+            value={settings.github_url}
+            class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+          />
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-[var(--text-secondary)]">联系邮箱（可选）</label>
+          <input
+            name="email"
+            type="email"
+            value={settings.email}
+            class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-medium text-[var(--text-secondary)]">关于页正文（支持 Markdown）</label>
+        <textarea
+          name="about_markdown"
+          rows="10"
+          class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] p-3.5 font-mono text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+        >{settings.about_markdown}</textarea>
+      </div>
+
+      <div class="flex items-center justify-between pt-2">
+        <span id="settings-status" class="text-xs text-[var(--accent)]"></span>
+        <button
+          type="submit"
+          class="rounded-xl bg-[var(--accent)] px-5 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] transition cursor-pointer"
+        >
+          保存设置
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <script is:inline>
+    (() => {
+      const form = document.getElementById('settings-form');
+      const status = document.getElementById('settings-status');
+
+      form?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const payload = Object.fromEntries(fd.entries());
+        status.textContent = '正在保存...';
+        const res = await fetch('/api/admin/settings', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        status.textContent = res.ok ? '设置已保存并立即生效 ✓' : '保存失败';
+      });
+    })();
+  </script>
+</AdminLayout>

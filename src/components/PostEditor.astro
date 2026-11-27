@@ -1,0 +1,446 @@
+---
+import type { PostRecord } from '../lib/db';
+
+interface Props {
+  mode: 'create' | 'edit';
+  post?: PostRecord;
+}
+
+const { mode, post } = Astro.props;
+---
+
+<div
+  id="post-editor-root"
+  data-mode={mode}
+  data-post-id={post?.id ?? ''}
+  class="space-y-5"
+>
+  <!-- Top Action Bar -->
+  <div class="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-5 py-3.5">
+    <div class="flex items-center gap-3">
+      <a href="/admin" class="text-xs text-[var(--text-secondary)] hover:text-[var(--accent)]">
+        ← 返回列表
+      </a>
+      <span class="text-sm font-bold text-[var(--text-primary)]">
+        {mode === 'create' ? '撰写新文章' : `编辑文章 #${post?.id}`}
+      </span>
+      <span id="editor-status-msg" class="text-xs text-[var(--text-muted)]"></span>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2">
+      <label class="inline-flex items-center gap-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] transition cursor-pointer">
+        导入 .md 文件
+        <input id="import-md-input" type="file" accept=".md,.markdown,text/markdown" class="hidden" />
+      </label>
+
+      {mode === 'edit' && post && (
+        <>
+          <a
+            href={`/api/admin/posts/export?id=${post.id}`}
+            class="rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] transition"
+          >
+            导出 .md
+          </a>
+          <a
+            href={`/posts/${encodeURIComponent(post.slug)}?preview=1`}
+            target="_blank"
+            class="rounded-lg border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-1.5 text-xs font-medium text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--text-primary)] transition"
+          >
+            前台预览 ↗
+          </a>
+        </>
+      )}
+
+      <button
+        type="button"
+        data-save-status="draft"
+        class="rounded-lg border border-[var(--border-color)] bg-[var(--bg-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] transition cursor-pointer"
+      >
+        保存草稿
+      </button>
+      <button
+        type="button"
+        data-save-status="published"
+        class="rounded-lg bg-[var(--accent)] px-4 py-1.5 text-xs font-medium text-white hover:bg-[var(--accent-hover)] transition cursor-pointer"
+      >
+        {mode === 'edit' && post?.status === 'published' ? '更新发布' : '立即发布'}
+      </button>
+    </div>
+  </div>
+
+  <!-- Metadata Form -->
+  <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5">
+    <div class="md:col-span-2">
+      <label for="post-title" class="block text-xs font-medium text-[var(--text-secondary)]">文章标题 *</label>
+      <input
+        id="post-title"
+        type="text"
+        value={post?.title ?? ''}
+        placeholder="输入文章标题..."
+        class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+      />
+    </div>
+
+    <div>
+      <label for="post-slug" class="block text-xs font-medium text-[var(--text-secondary)]">
+        URL Slug（唯一路径）
+      </label>
+      <input
+        id="post-slug"
+        type="text"
+        value={post?.slug ?? ''}
+        placeholder="例如 my-first-post"
+        class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 font-mono text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+      />
+    </div>
+
+    <div>
+      <label for="post-category" class="block text-xs font-medium text-[var(--text-secondary)]">分类</label>
+      <input
+        id="post-category"
+        type="text"
+        value={post?.category ?? '技术笔记'}
+        placeholder="例如 架构笔记 / 随想"
+        class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+      />
+    </div>
+
+    <div class="md:col-span-2">
+      <label for="post-summary" class="block text-xs font-medium text-[var(--text-secondary)]">文章摘要</label>
+      <input
+        id="post-summary"
+        type="text"
+        value={post?.summary ?? ''}
+        placeholder="简短概括文章内容，用于首页卡片与 SEO 描述..."
+        class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+      />
+    </div>
+
+    <div>
+      <label for="post-tags" class="block text-xs font-medium text-[var(--text-secondary)]">标签（英文逗号分隔）</label>
+      <input
+        id="post-tags"
+        type="text"
+        value={post?.tags.join(', ') ?? ''}
+        placeholder="Astro, Cloudflare, D1"
+        class="mt-1 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+      />
+    </div>
+
+    <div>
+      <label for="post-cover" class="block text-xs font-medium text-[var(--text-secondary)]">封面图 URL（可选）</label>
+      <div class="mt-1 flex gap-1.5">
+        <input
+          id="post-cover"
+          type="text"
+          value={post?.cover_image ?? ''}
+          placeholder="/api/media/..."
+          class="w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3 py-2 text-xs text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+        />
+        <label class="shrink-0 inline-flex items-center rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-2.5 py-2 text-xs text-[var(--text-secondary)] hover:border-[var(--accent)] cursor-pointer">
+          上传
+          <input id="cover-upload-input" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Split Markdown Editor & Live Preview -->
+  <div class="rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] overflow-hidden">
+    <!-- Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--border-color)] bg-[var(--bg-subtle)] px-4 py-2">
+      <div class="flex flex-wrap items-center gap-1.5 text-xs">
+        <button type="button" data-md-insert="## " class="rounded px-2 py-1 hover:bg-[var(--bg-surface)] cursor-pointer">H2</button>
+        <button type="button" data-md-insert="### " class="rounded px-2 py-1 hover:bg-[var(--bg-surface)] cursor-pointer">H3</button>
+        <button type="button" data-md-wrap="**" class="rounded px-2 py-1 font-bold hover:bg-[var(--bg-surface)] cursor-pointer">B</button>
+        <button type="button" data-md-wrap="*" class="rounded px-2 py-1 italic hover:bg-[var(--bg-surface)] cursor-pointer">I</button>
+        <button type="button" data-md-wrap="`" class="rounded px-2 py-1 font-mono hover:bg-[var(--bg-surface)] cursor-pointer">Code</button>
+        <button type="button" data-md-block="code" class="rounded px-2 py-1 hover:bg-[var(--bg-surface)] cursor-pointer">代码块</button>
+        <button type="button" data-md-block="quote" class="rounded px-2 py-1 hover:bg-[var(--bg-surface)] cursor-pointer">引用</button>
+        <button type="button" data-md-block="table" class="rounded px-2 py-1 hover:bg-[var(--bg-surface)] cursor-pointer">表格</button>
+        <label class="inline-flex items-center gap-1 rounded px-2 py-1 text-[var(--accent)] hover:bg-[var(--bg-surface)] cursor-pointer font-medium">
+          上传图片到 R2
+          <input id="editor-image-input" type="file" accept="image/*" class="hidden" />
+        </label>
+      </div>
+      <span class="text-[11px] text-[var(--text-muted)]">支持拖拽或粘贴图片直接上传到 R2 图床</span>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 divide-y lg:divide-y-0 lg:divide-x divide-[var(--border-color)]">
+      <div class="flex flex-col">
+        <textarea
+          id="post-content"
+          rows="24"
+          placeholder="使用 Markdown 开始写作... 支持 GFM 表格、代码块与直接粘贴/拖拽图片。"
+          class="w-full flex-1 resize-y bg-[var(--bg-surface)] p-5 font-mono text-sm leading-relaxed text-[var(--text-primary)] focus:outline-none min-h-[540px]"
+        >{post?.content ?? ''}</textarea>
+      </div>
+      <div class="flex flex-col bg-[var(--bg-page)]/40">
+        <div class="border-b border-[var(--border-color)] px-5 py-2 text-xs font-medium text-[var(--text-muted)]">
+          实时渲染预览
+        </div>
+        <div
+          id="post-preview"
+          class="prose prose-zinc dark:prose-invert prose-blog p-5 overflow-y-auto max-h-[680px]"
+        >
+          <p class="text-sm text-[var(--text-muted)]">预览将在这里显示...</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script is:inline>
+  (() => {
+    const root = document.getElementById('post-editor-root');
+    if (!root) return;
+
+    const mode = root.dataset.mode;
+    let postId = root.dataset.postId;
+
+    const titleEl = document.getElementById('post-title');
+    const slugEl = document.getElementById('post-slug');
+    const categoryEl = document.getElementById('post-category');
+    const summaryEl = document.getElementById('post-summary');
+    const tagsEl = document.getElementById('post-tags');
+    const coverEl = document.getElementById('post-cover');
+    const contentEl = document.getElementById('post-content');
+    const previewEl = document.getElementById('post-preview');
+    const statusMsg = document.getElementById('editor-status-msg');
+
+    let slugManuallyEdited = mode === 'edit';
+
+    const setStatus = (msg, isError = false) => {
+      if (!statusMsg) return;
+      statusMsg.textContent = msg;
+      statusMsg.className = isError ? 'text-xs text-red-500' : 'text-xs text-[var(--accent)]';
+    };
+
+    const toSlug = (str) =>
+      str
+        .trim()
+        .toLowerCase()
+        .replace(/[\s_]+/g, '-')
+        .replace(/[^a-z0-9\-\u4e00-\u9fff]/g, '')
+        .replace(/-+/g, '-')
+        .replace(/^-|-$/g, '');
+
+    titleEl?.addEventListener('input', () => {
+      if (!slugManuallyEdited && slugEl) {
+        slugEl.value = toSlug(titleEl.value);
+      }
+    });
+    slugEl?.addEventListener('input', () => {
+      slugManuallyEdited = true;
+    });
+
+    const insertAtCursor = (text) => {
+      if (!contentEl) return;
+      const start = contentEl.selectionStart;
+      const end = contentEl.selectionEnd;
+      const val = contentEl.value;
+      contentEl.value = val.slice(0, start) + text + val.slice(end);
+      contentEl.selectionStart = contentEl.selectionEnd = start + text.length;
+      contentEl.focus();
+      schedulePreview();
+    };
+
+    const wrapSelection = (wrapper) => {
+      if (!contentEl) return;
+      const start = contentEl.selectionStart;
+      const end = contentEl.selectionEnd;
+      const val = contentEl.value;
+      const selected = val.slice(start, end) || '文本';
+      const replacement = `${wrapper}${selected}${wrapper}`;
+      contentEl.value = val.slice(0, start) + replacement + val.slice(end);
+      contentEl.selectionStart = start + wrapper.length;
+      contentEl.selectionEnd = start + wrapper.length + selected.length;
+      contentEl.focus();
+      schedulePreview();
+    };
+
+    document.querySelectorAll('[data-md-insert]').forEach((btn) => {
+      btn.addEventListener('click', () => insertAtCursor(btn.dataset.mdInsert || ''));
+    });
+    document.querySelectorAll('[data-md-wrap]').forEach((btn) => {
+      btn.addEventListener('click', () => wrapSelection(btn.dataset.mdWrap || '**'));
+    });
+    document.querySelectorAll('[data-md-block]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const type = btn.dataset.mdBlock;
+        if (type === 'code') insertAtCursor('\n```ts\n// 在此输入代码\n```\n');
+        else if (type === 'quote') insertAtCursor('\n> 引用内容\n');
+        else if (type === 'table') insertAtCursor('\n| 列1 | 列2 |\n| --- | --- |\n| 内容1 | 内容2 |\n');
+      });
+    });
+
+    // Live preview
+    let previewTimer;
+    const renderPreviewNow = async () => {
+      if (!contentEl || !previewEl) return;
+      try {
+        const res = await fetch('/api/admin/posts/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ content: contentEl.value }),
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        previewEl.innerHTML = data.html || '<p class="text-sm text-[var(--text-muted)]">暂无内容</p>';
+      } catch {}
+    };
+
+    const schedulePreview = () => {
+      clearTimeout(previewTimer);
+      previewTimer = setTimeout(renderPreviewNow, 300);
+    };
+
+    contentEl?.addEventListener('input', schedulePreview);
+    renderPreviewNow();
+
+    // Image upload helper
+    const uploadImageFile = async (file) => {
+      setStatus('正在上传图片到 R2...');
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus(data.error || '图片上传失败', true);
+        return null;
+      }
+      setStatus('图片上传成功 ✓');
+      return data.url;
+    };
+
+    document.getElementById('editor-image-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const url = await uploadImageFile(file);
+      if (url) {
+        const alt = file.name.replace(/\.[^.]+$/, '');
+        insertAtCursor(`\n![${alt}](${url})\n`);
+      }
+      e.target.value = '';
+    });
+
+    document.getElementById('cover-upload-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const url = await uploadImageFile(file);
+      if (url && coverEl) coverEl.value = url;
+      e.target.value = '';
+    });
+
+    // Drag & Drop / Paste image directly into textarea
+    contentEl?.addEventListener('paste', async (e) => {
+      const items = Array.from(e.clipboardData?.items || []);
+      const imgItem = items.find((i) => i.type.startsWith('image/'));
+      if (!imgItem) return;
+      e.preventDefault();
+      const file = imgItem.getAsFile();
+      if (!file) return;
+      const url = await uploadImageFile(file);
+      if (url) insertAtCursor(`![image](${url})`);
+    });
+
+    contentEl?.addEventListener('dragover', (e) => e.preventDefault());
+    contentEl?.addEventListener('drop', async (e) => {
+      const files = Array.from(e.dataTransfer?.files || []);
+      const imgFile = files.find((f) => f.type.startsWith('image/'));
+      if (!imgFile) return;
+      e.preventDefault();
+      const url = await uploadImageFile(imgFile);
+      if (url) insertAtCursor(`\n![${imgFile.name}](${url})\n`);
+    });
+
+    // Import .md file
+    document.getElementById('import-md-input')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const raw = await file.text();
+      setStatus('正在解析 Markdown 文档...');
+      const res = await fetch('/api/admin/posts/import', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ raw, filename: file.name }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setStatus(data.error || '导入失败', true);
+        return;
+      }
+      const p = data.parsed;
+      if (titleEl && p.title) titleEl.value = p.title;
+      if (slugEl && p.slug) {
+        slugEl.value = toSlug(p.slug);
+        slugManuallyEdited = true;
+      }
+      if (categoryEl && p.category) categoryEl.value = p.category;
+      if (summaryEl && p.summary) summaryEl.value = p.summary;
+      if (tagsEl && Array.isArray(p.tags)) tagsEl.value = p.tags.join(', ');
+      if (coverEl && p.cover_image) coverEl.value = p.cover_image;
+      if (contentEl) {
+        contentEl.value = p.content || '';
+        schedulePreview();
+      }
+      setStatus(`已导入「${file.name}」，确认后点击保存/发布即可`);
+      e.target.value = '';
+    });
+
+    // Save / Publish
+    document.querySelectorAll('[data-save-status]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const targetStatus = btn.dataset.saveStatus || 'draft';
+        const payload = {
+          title: titleEl?.value?.trim() || '',
+          slug: slugEl?.value?.trim() || '',
+          category: categoryEl?.value?.trim() || '未分类',
+          summary: summaryEl?.value?.trim() || '',
+          tags: (tagsEl?.value || '')
+            .split(/[,，]/)
+            .map((t) => t.trim())
+            .filter(Boolean),
+          cover_image: coverEl?.value?.trim() || null,
+          content: contentEl?.value || '',
+          status: targetStatus,
+        };
+
+        if (!payload.title) {
+          setStatus('请填写文章标题', true);
+          titleEl?.focus();
+          return;
+        }
+        if (!payload.content.trim()) {
+          setStatus('请填写文章正文', true);
+          contentEl?.focus();
+          return;
+        }
+
+        setStatus('正在保存...');
+        const isEdit = Boolean(postId);
+        const url = isEdit ? `/api/admin/posts/${postId}` : '/api/admin/posts';
+        const method = isEdit ? 'PATCH' : 'POST';
+
+        try {
+          const res = await fetch(url, {
+            method,
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            setStatus(data.error || '保存失败', true);
+            return;
+          }
+          setStatus(targetStatus === 'published' ? '发布成功 ✓' : '草稿已保存 ✓');
+          if (!isEdit && data.post?.id) {
+            window.location.href = `/admin/posts/${data.post.id}/edit`;
+          }
+        } catch {
+          setStatus('网络请求失败，请重试', true);
+        }
+      });
+    });
+  })();
+</script>

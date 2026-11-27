@@ -1,0 +1,37 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PostCard from '../../components/PostCard.astro';
+import { getSiteSettings, listPublishedPosts } from '../../lib/db';
+
+const { DB, SITE_TITLE, SITE_SUBTITLE, SITE_AUTHOR } = Astro.locals.runtime.env;
+const category = decodeURIComponent(Astro.params.category || '');
+const page = Math.max(1, Number(Astro.url.searchParams.get('page') || '1') || 1);
+
+const [siteSettings, postsData] = await Promise.all([
+  getSiteSettings(DB, { SITE_TITLE, SITE_SUBTITLE, SITE_AUTHOR }),
+  listPublishedPosts(DB, { category, page, pageSize: 10 }),
+]);
+---
+
+<BaseLayout title={`分类：${category}`} description={`分类「${category}」下的全部文章`} siteSettings={siteSettings}>
+  <div class="mb-8 flex items-center justify-between">
+    <div>
+      <p class="text-xs font-medium uppercase tracking-wider text-[var(--accent)]">Category</p>
+      <h1 class="mt-1 text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">{category}</h1>
+      <p class="mt-1 text-sm text-[var(--text-secondary)]">共 {postsData.total} 篇文章</p>
+    </div>
+    <a href="/archives" class="text-xs text-[var(--text-secondary)] hover:text-[var(--accent)]">
+      ← 返回归档
+    </a>
+  </div>
+
+  {postsData.posts.length === 0 ? (
+    <div class="rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--bg-surface)] p-10 text-center text-sm text-[var(--text-muted)]">
+      该分类下暂无文章
+    </div>
+  ) : (
+    <div class="space-y-4">
+      {postsData.posts.map((post) => <PostCard post={post} />)}
+    </div>
+  )}
+</BaseLayout>

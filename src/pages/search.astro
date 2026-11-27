@@ -1,0 +1,66 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { getSiteSettings, searchPublishedPosts } from '../lib/db';
+import { formatDate } from '../lib/format';
+
+const { DB, SITE_TITLE, SITE_SUBTITLE, SITE_AUTHOR } = Astro.locals.runtime.env;
+const q = (Astro.url.searchParams.get('q') || '').trim();
+
+const [siteSettings, results] = await Promise.all([
+  getSiteSettings(DB, { SITE_TITLE, SITE_SUBTITLE, SITE_AUTHOR }),
+  q ? searchPublishedPosts(DB, q, 30) : Promise.resolve([]),
+]);
+---
+
+<BaseLayout title={q ? `搜索：${q}` : '站内搜索'} description="搜索博客文章标题、正文、分类与标签" siteSettings={siteSettings}>
+  <div class="mx-auto max-w-3xl">
+    <h1 class="text-2xl sm:text-3xl font-bold text-[var(--text-primary)]">站内搜索</h1>
+    <form action="/search" method="get" class="mt-4 flex gap-2">
+      <input
+        type="search"
+        name="q"
+        value={q}
+        placeholder="输入关键词（标题、正文、分类或标签）..."
+        class="flex-1 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-4 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+      />
+      <button
+        type="submit"
+        class="rounded-xl bg-[var(--accent)] px-5 py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)] transition cursor-pointer"
+      >
+        搜索
+      </button>
+    </form>
+
+    {q && (
+      <p class="mt-4 text-xs text-[var(--text-muted)]">
+        关键词「{q}」共找到 {results.length} 条结果
+      </p>
+    )}
+
+    <div class="mt-6 space-y-4">
+      {q && results.length === 0 ? (
+        <div class="rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--bg-surface)] p-10 text-center text-sm text-[var(--text-muted)]">
+          未找到与「{q}」相关的文章，换个关键词试试？
+        </div>
+      ) : (
+        results.map((item) => (
+          <a
+            href={`/posts/${encodeURIComponent(item.slug)}`}
+            class="block rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-5 hover:border-[var(--accent)] transition"
+          >
+            <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--text-muted)]">
+              <span class="rounded-full bg-[var(--accent-soft)] px-2.5 py-0.5 text-[var(--accent)]">
+                {item.category}
+              </span>
+              <time>{formatDate(item.published_at)}</time>
+              <span>·</span>
+              <span>{item.reading_time} 分钟阅读</span>
+            </div>
+            <h2 class="mt-2 text-lg font-bold text-[var(--text-primary)]">{item.title}</h2>
+            <p class="mt-1.5 text-sm text-[var(--text-secondary)] line-clamp-2">{item.summary}</p>
+          </a>
+        ))
+      )}
+    </div>
+  </div>
+</BaseLayout>

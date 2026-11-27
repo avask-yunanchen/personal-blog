@@ -1,0 +1,107 @@
+---
+import '../../styles/global.css';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '../../lib/auth';
+
+const secret = Astro.locals.runtime?.env?.SESSION_SECRET ?? '';
+const token = Astro.cookies.get(SESSION_COOKIE_NAME)?.value;
+if (await verifySessionToken(token, secret)) {
+  return Astro.redirect('/admin');
+}
+const nextUrl = Astro.url.searchParams.get('next') || '/admin';
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>登录后台 · 个人博客</title>
+    <script is:inline>
+      (() => {
+        try {
+          const saved = localStorage.getItem('theme');
+          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+          if (saved === 'dark' || (!saved && prefersDark)) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch {}
+      })();
+    </script>
+  </head>
+  <body class="flex min-h-screen items-center justify-center px-4">
+    <div class="w-full max-w-sm rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] p-7 shadow-sm">
+      <div class="mb-6">
+        <a href="/" class="text-xs text-[var(--accent)] hover:underline">← 返回博客首页</a>
+        <h1 class="mt-3 text-xl font-bold text-[var(--text-primary)]">博主管理后台登录</h1>
+        <p class="mt-1 text-xs text-[var(--text-muted)]">请输入管理员密码管理文章与媒体资源</p>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <input type="hidden" id="next-url" value={nextUrl} />
+        <div>
+          <label for="password" class="block text-xs font-medium text-[var(--text-secondary)]">
+            管理员密码
+          </label>
+          <input
+            id="password"
+            name="password"
+            type="password"
+            required
+            autofocus
+            placeholder="输入 ADMIN_PASSWORD"
+            class="mt-1.5 w-full rounded-xl border border-[var(--border-color)] bg-[var(--bg-page)] px-3.5 py-2.5 text-sm text-[var(--text-primary)] focus:border-[var(--accent)] focus:outline-none"
+          />
+        </div>
+
+        <p id="login-error" class="hidden text-xs text-red-500"></p>
+
+        <button
+          type="submit"
+          id="login-submit"
+          class="w-full rounded-xl bg-[var(--accent)] py-2.5 text-sm font-medium text-white hover:bg-[var(--accent-hover)] transition cursor-pointer"
+        >
+          登录
+        </button>
+      </form>
+    </div>
+
+    <script is:inline>
+      (() => {
+        const form = document.getElementById('login-form');
+        const passwordInput = document.getElementById('password');
+        const errorBox = document.getElementById('login-error');
+        const submitBtn = document.getElementById('login-submit');
+        const nextUrl = document.getElementById('next-url')?.value || '/admin';
+
+        form?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          errorBox.classList.add('hidden');
+          submitBtn.disabled = true;
+          submitBtn.textContent = '验证中...';
+
+          try {
+            const res = await fetch('/api/admin/login', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ password: passwordInput.value }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              errorBox.textContent = data.error || '登录失败';
+              errorBox.classList.remove('hidden');
+              return;
+            }
+            window.location.href = nextUrl.startsWith('/') ? nextUrl : '/admin';
+          } catch {
+            errorBox.textContent = '网络错误，请重试';
+            errorBox.classList.remove('hidden');
+          } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = '登录';
+          }
+        });
+      })();
+    </script>
+  </body>
+</html>

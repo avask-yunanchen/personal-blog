@@ -1,0 +1,116 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { listMedia } from '../../lib/db';
+import { formatBytes, formatDateTime } from '../../lib/format';
+
+const { DB } = Astro.locals.runtime.env;
+const items = await listMedia(DB, 200);
+---
+
+<AdminLayout title="R2 媒体图床">
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <h1 class="text-xl font-bold text-[var(--text-primary)]">Cloudflare R2 媒体图床</h1>
+      <p class="mt-1 text-xs text-[var(--text-muted)]">上传图片用于文章插图或封面，支持一键复制 Markdown 链接或删除清理</p>
+    </div>
+
+    <label class="rounded-xl bg-[var(--accent)] px-4 py-2 text-xs font-medium text-white hover:bg-[var(--accent-hover)] transition cursor-pointer">
+      + 上传图片到 R2
+      <input id="media-upload-input" type="file" accept="image/*" multiple class="hidden" />
+    </label>
+  </div>
+
+  <div id="media-upload-status" class="hidden mb-4 rounded-xl border border-[var(--border-color)] bg-[var(--bg-surface)] px-4 py-2.5 text-xs text-[var(--accent)]"></div>
+
+  {items.length === 0 ? (
+    <div class="rounded-2xl border border-dashed border-[var(--border-color)] bg-[var(--bg-surface)] p-12 text-center text-sm text-[var(--text-muted)]">
+      暂无图片资源，点击右上角上传第一张图片。
+    </div>
+  ) : (
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      {items.map((item) => {
+        const url = `/api/media/${item.r2_key}`;
+        return (
+          <div class="overflow-hidden rounded-2xl border border-[var(--border-color)] bg-[var(--bg-surface)] flex flex-col" data-media-card={item.id}>
+            <div class="aspect-video bg-[var(--bg-subtle)] overflow-hidden">
+              <img src={url} alt={item.filename} loading="lazy" class="h-full w-full object-cover" />
+            </div>
+            <div class="p-3.5 flex-1 flex flex-col justify-between gap-3">
+              <div>
+                <p class="truncate text-xs font-medium text-[var(--text-primary)]" title={item.filename}>
+                  {item.filename}
+                </p>
+                <p class="mt-0.5 text-[11px] text-[var(--text-muted)]">
+                  {formatBytes(item.size)} · {formatDateTime(item.created_at)}
+                </p>
+              </div>
+              <div class="flex items-center justify-between gap-2 text-[11px]">
+                <button
+                  type="button"
+                  data-copy-md={`![${item.filename}](${url})`}
+                  class="rounded-lg border border-[var(--border-color)] px-2.5 py-1 text-[var(--text-secondary)] hover:border-[var(--accent)] hover:text-[var(--accent)] cursor-pointer"
+                >
+                  复制 MD
+                </button>
+                <button
+                  type="button"
+                  data-delete-media={item.id}
+                  data-media-name={item.filename}
+                  class="rounded-lg border border-[var(--border-color)] px-2.5 py-1 text-red-500 hover:border-red-500 cursor-pointer"
+                >
+                  删除
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  )}
+
+  <script is:inline>
+    (() => {
+      const statusBox = document.getElementById('media-upload-status');
+
+      document.getElementById('media-upload-input')?.addEventListener('change', async (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+        statusBox.classList.remove('hidden');
+        statusBox.textContent = `正在上传 ${files.length} 张图片到 R2...`;
+
+        let okCount = 0;
+        for (const file of files) {
+          const fd = new FormData();
+          fd.append('file', file);
+          const res = await fetch('/api/admin/media', { method: 'POST', body: fd });
+          if (res.ok) okCount++;
+        }
+        statusBox.textContent = `上传完成（${okCount}/${files.length}），正在刷新...`;
+        window.location.reload();
+      });
+
+      document.querySelectorAll('[data-copy-md]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          await navigator.clipboard.writeText(btn.dataset.copyMd || '');
+          const old = btn.textContent;
+          btn.textContent = '已复制 ✓';
+          setTimeout(() => (btn.textContent = old), 1500);
+        });
+      });
+
+      document.querySelectorAll('[data-delete-media]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = btn.dataset.deleteMedia;
+          const name = btn.dataset.mediaName;
+          if (!confirm(`确定要从 R2 永久删除图片「${name}」吗？`)) return;
+          const res = await fetch(`/api/admin/media/${id}`, { method: 'DELETE' });
+          if (res.ok) {
+            document.querySelector(`[data-media-card="${id}"]`)?.remove();
+          } else {
+            alert('删除失败');
+          }
+        });
+      });
+    })();
+  </script>
+</AdminLayout>
