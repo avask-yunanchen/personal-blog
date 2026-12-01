@@ -3,7 +3,12 @@
   "name": "personal-blog",
   "compatibility_date": "2026-01-01",
   "compatibility_flags": ["nodejs_compat"],
-  "pages_build_output_dir": "./dist",
+  // Workers 入口（构建产物，需先 npm run build）/ Worker entry (build output, run npm run build first)
+  "main": "dist/_worker.js/index.js",
+  // 静态资源目录 / static assets directory
+  "assets": { "directory": "./dist/", "binding": "ASSETS" },
+  // 站点地址（非敏感）/ site URL (non-sensitive)
+  "vars": { "SITE_URL": "https://blog.enlindashuaibi.top" },
   "d1_databases": [
     {
       "binding": "DB",

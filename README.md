@@ -1,6 +1,6 @@
-# Personal Blog (Astro + Cloudflare Pages + D1 + R2)
+# Personal Blog (Astro + Cloudflare Workers + D1 + R2)
 
-一个基于 **Astro SSR** 与 **Cloudflare 全栈服务** 的现代个人博客系统，代码托管于 GitHub 并部署到 Cloudflare Pages。通过内置管理后台 `/admin` 即可在浏览器中实时新增、编辑、草稿/发布切换、删除文章与管理 R2 图床图片，同时支持 `.md` 文档导入与导出备份。
+一个基于 **Astro SSR** 与 **Cloudflare 全栈服务** 的现代个人博客系统，代码托管于 GitHub 并部署到 Cloudflare Workers。通过内置管理后台 `/admin` 即可在浏览器中实时新增、编辑、草稿/发布切换、删除文章与管理 R2 图床图片，同时支持 `.md` 文档导入与导出备份。
 
 ## 核心特性
 
@@ -38,7 +38,7 @@ npm run dev
 
 ---
 
-## 2. 部署到 Cloudflare Pages（通过 GitHub 仓库）
+## 2. 部署到 Cloudflare Workers（通过 GitHub 仓库）
 
 ### 第一步：创建 Cloudflare D1 数据库与 R2 存储桶
 
@@ -69,23 +69,18 @@ git remote add origin https://github.com/<你的用户名>/<你的仓库名>.git
 git push -u origin main
 ```
 
-### 第三步：在 Cloudflare Pages 关联 GitHub 仓库
+### 第三步：通过 Workers Builds 连接 GitHub 仓库
 
-1. 打开 **Cloudflare Dashboard** -> **Workers & Pages** -> **Create** -> **Pages** -> **Connect to Git**。
-2. 选择你的 GitHub 博客仓库，配置构建参数：
+1. 打开 **Cloudflare Dashboard** -> **Workers & Pages** -> 选择 Worker `personal-blog`（不存在则 **Create** -> **Import a repository**）。
+2. 进入 **Settings -> Builds**，连接你的 GitHub 博客仓库，配置：
    - **Production branch**：`main`
    - **Build command**：`npm run build`
-   - **Build output directory**：`dist`
-3. 在 Pages 项目的 **Settings -> Environment variables**（Production 与 Preview）添加环境变量：
+   - **Deploy command**：`npx wrangler deploy`
+3. 在 Worker 的 **Settings -> Variables and Secrets** 中添加 Secrets（不要写入仓库）：
    - `ADMIN_PASSWORD`：你的强管理员密码
    - `SESSION_SECRET`：至少 32 位随机字符串（用于签名登录 Cookie）
-   - `SITE_URL`：你的线上域名，例如 `https://your-blog.pages.dev`（或自定义域名）
-4. 在 **Settings -> Functions / Bindings**（或通过 `wrangler.jsonc`）确认绑定：
-   - **D1 database binding**：变量名 `DB`，指向 `blog-db`
-   - **R2 bucket binding**：变量名 `MEDIA`，指向 `blog-media`
-5. 保存后触发一次重新部署，即可通过你的 Pages 域名访问网站！以后每次向 `main` 推送代码，Cloudflare Pages 都会自动重新构建发布。
-
-> **提示**：仓库中还附带了 `.github/workflows/deploy.yml`。如果你更喜欢由 GitHub Actions 自动运行远程 D1 迁移并部署，可在 GitHub 仓库中添加 Secrets（`CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID`）及 Variable `ENABLE_GH_ACTIONS_DEPLOY=true`。
+4. D1 `DB` 与 R2 `MEDIA` 绑定、站点地址 `SITE_URL` 均已在 `wrangler.jsonc` 中声明，部署时自动生效。
+5. 推送到 `main` 即自动构建并部署，访问你的 Worker 域名即可。
 
 ---
 
